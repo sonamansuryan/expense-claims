@@ -1,3 +1,4 @@
+const { pipeline } = require('stream/promises');
 const multer = require('multer');
 const service = require('../services/receipts.service');
 const validate = require('../validators/claims.validator');
@@ -14,10 +15,14 @@ async function create(req, res) {
 }
 
 async function download(req, res) {
-  const receipt = await service.getReceiptFile(req.user, validate.id(req.params.id));
-  res.setHeader('Content-Type', receipt.contentType);
-  res.setHeader('Content-Disposition', contentDisposition(receipt.fileName));
-  res.send(receipt.data);
+  const file = await service.getReceiptFile(req.user, validate.id(req.params.id));
+  res.setHeader('Content-Type', file.contentType);
+  res.setHeader('Content-Disposition', contentDisposition(file.fileName));
+  if (!file.body) return res.send(file.data);
+
+  // Streamed from the bucket in chunks, so the API never holds the whole file.
+  res.setHeader('Content-Length', file.contentLength);
+  await pipeline(file.body, res);
 }
 
 module.exports = { upload: upload.single('file'), create, download };

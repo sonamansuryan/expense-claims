@@ -6,6 +6,8 @@ function notFound(req, res) {
 }
 
 function errorHandler(err, req, res, next) {
+  // A failure halfway through a streamed file: the response has started, so Express closes the connection.
+  if (res.headersSent) return next(err);
   if (err instanceof HttpError) {
     return res.status(err.status).json({ error: err.message, ...(err.details ? { details: err.details } : {}) });
   }
