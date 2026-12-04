@@ -4,6 +4,7 @@ const {
   GetObjectCommand,
   HeadObjectCommand,
   DeleteObjectCommand,
+  ListObjectsV2Command,
 } = require('@aws-sdk/client-s3');
 const { HttpError, NotFoundError } = require('../utils/errors');
 
@@ -48,4 +49,16 @@ async function deleteObject(key) {
   await send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
 }
 
-module.exports = { putObject, getObjectStream, headObject, deleteObject };
+// Every object under the prefix, following the pages of up to 1,000 keys that S3 returns.
+async function listObjects(prefix) {
+  const objects = [];
+  let ContinuationToken;
+  do {
+    const page = await send(new ListObjectsV2Command({ Bucket: bucket, Prefix: prefix, ContinuationToken }));
+    for (const { Key, LastModified } of page.Contents || []) objects.push({ key: Key, lastModified: LastModified });
+    ContinuationToken = page.NextContinuationToken;
+  } while (ContinuationToken);
+  return objects;
+}
+
+module.exports = { putObject, getObjectStream, headObject, deleteObject, listObjects };
