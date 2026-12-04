@@ -14,14 +14,22 @@ async function addReceipt(user, claimId, file) {
   const storageKey = `claims/${claim.id}/${crypto.randomUUID()}.${file.extension}`;
   await storage.putObject(storageKey, file.buffer, file.contentType);
 
-  const receipt = await Receipt.create({
-    claimId: claim.id,
-    uploadedBy: user.id,
-    fileName: file.name,
-    contentType: file.contentType,
-    sizeBytes: file.size,
-    storageKey,
-  });
+  let receipt;
+  try {
+    receipt = await Receipt.create({
+      claimId: claim.id,
+      uploadedBy: user.id,
+      fileName: file.name,
+      contentType: file.contentType,
+      sizeBytes: file.size,
+      storageKey,
+    });
+  } catch (err) {
+    // Without its row the object would be an orphan, so it is deleted again. If that delete fails too,
+    // `npm run receipts:cleanup` removes the object later.
+    await storage.deleteObject(storageKey).catch(() => console.error(`Orphaned object left in the bucket: ${storageKey}`));
+    throw err;
+  }
 
   return Receipt.findByPk(receipt.id, { include: [{ model: User, as: 'uploader', attributes: ['id', 'name'] }] });
 }

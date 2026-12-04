@@ -1,4 +1,10 @@
-const { S3Client, PutObjectCommand, GetObjectCommand, HeadObjectCommand } = require('@aws-sdk/client-s3');
+const {
+  S3Client,
+  PutObjectCommand,
+  GetObjectCommand,
+  HeadObjectCommand,
+  DeleteObjectCommand,
+} = require('@aws-sdk/client-s3');
 const { HttpError, NotFoundError } = require('../utils/errors');
 
 // The only module that talks to the receipts bucket. Its settings come from the S3_* variables in .env.
@@ -38,4 +44,8 @@ async function headObject(key) {
   return { contentLength: ContentLength, etag: ETag.replaceAll('"', '') };
 }
 
-module.exports = { putObject, getObjectStream, headObject };
+async function deleteObject(key) {
+  await send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
+}
+
+module.exports = { putObject, getObjectStream, headObject, deleteObject };
