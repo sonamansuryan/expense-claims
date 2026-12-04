@@ -1,27 +1,24 @@
 const crypto = require('crypto');
 const { Claim, Receipt, User } = require('../models');
-const { NotFoundError, ForbiddenError, ValidationError } = require('../utils/errors');
+const { NotFoundError, ForbiddenError } = require('../utils/errors');
 const { canView } = require('./claims.service');
 const storage = require('./storage');
 
-const EXTENSIONS = { 'image/png': 'png', 'image/jpeg': 'jpg', 'application/pdf': 'pdf' };
-
+// `file` has passed receiptFile() in receipts.validator.js: its type comes from its content.
 async function addReceipt(user, claimId, file) {
-  if (!file) throw new ValidationError('A file is required in the "file" field');
-
   const claim = await Claim.findByPk(claimId);
   if (!claim) throw new NotFoundError('Claim not found');
   if (claim.userId !== user.id) throw new ForbiddenError('Only the owner of a claim can add receipts');
 
   // The object is written first and the row second, so a row only appears once its file is stored.
-  const storageKey = `claims/${claim.id}/${crypto.randomUUID()}.${EXTENSIONS[file.mimetype] || 'bin'}`;
-  await storage.putObject(storageKey, file.buffer, file.mimetype);
+  const storageKey = `claims/${claim.id}/${crypto.randomUUID()}.${file.extension}`;
+  await storage.putObject(storageKey, file.buffer, file.contentType);
 
   const receipt = await Receipt.create({
     claimId: claim.id,
     uploadedBy: user.id,
-    fileName: file.originalname,
-    contentType: file.mimetype,
+    fileName: file.name,
+    contentType: file.contentType,
     sizeBytes: file.size,
     storageKey,
   });
