@@ -1,4 +1,4 @@
-const { S3Client, PutObjectCommand, GetObjectCommand } = require('@aws-sdk/client-s3');
+const { S3Client, PutObjectCommand, GetObjectCommand, HeadObjectCommand } = require('@aws-sdk/client-s3');
 const { HttpError, NotFoundError } = require('../utils/errors');
 
 // The only module that talks to the receipts bucket. Its settings come from the S3_* variables in .env.
@@ -32,4 +32,10 @@ async function getObjectStream(key) {
   return { body: Body, contentLength: ContentLength };
 }
 
-module.exports = { putObject, getObjectStream };
+// Size and ETag of a stored object. For a single-part, unencrypted upload the ETag is the MD5 of its bytes.
+async function headObject(key) {
+  const { ContentLength, ETag } = await send(new HeadObjectCommand({ Bucket: bucket, Key: key }));
+  return { contentLength: ContentLength, etag: ETag.replaceAll('"', '') };
+}
+
+module.exports = { putObject, getObjectStream, headObject };
