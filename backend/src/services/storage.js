@@ -1,4 +1,5 @@
 const { S3Client, PutObjectCommand, GetObjectCommand } = require('@aws-sdk/client-s3');
+const { HttpError, NotFoundError } = require('../utils/errors');
 
 // The only module that talks to the receipts bucket. Its settings come from the S3_* variables in .env.
 const bucket = process.env.S3_BUCKET;
@@ -10,13 +11,24 @@ const client = new S3Client({
   forcePathStyle: true, // MinIO addresses objects as <endpoint>/<bucket>/<key>
 });
 
+// Callers get one clear error: 404 when the object is missing, 503 for anything else. The cause goes to the log.
+async function send(command) {
+  try {
+    return await client.send(command);
+  } catch (err) {
+    if (err.name === 'NoSuchKey') throw new NotFoundError('The receipt file is missing');
+    console.error('Storage request failed:', err);
+    throw new HttpError(503, 'Receipt storage is unavailable');
+  }
+}
+
 async function putObject(key, body, contentType) {
-  await client.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: body, ContentType: contentType }));
+  await send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: body, ContentType: contentType }));
 }
 
 // Resolves when the object's headers arrive. The body is a stream, so the file is never held in memory.
 async function getObjectStream(key) {
-  const { Body, ContentLength } = await client.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
+  const { Body, ContentLength } = await send(new GetObjectCommand({ Bucket: bucket, Key: key }));
   return { body: Body, contentLength: ContentLength };
 }
 
